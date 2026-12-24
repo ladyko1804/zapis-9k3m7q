@@ -27,10 +27,10 @@ textarea{min-height:96px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1.5px solid var(--acc);background:#fff;color:var(--acc2);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc2)}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.appbtn{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:4px;cursor:pointer;font:inherit;color:var(--ink)}
-.appbtn img{width:56px;height:56px;border-radius:12px;display:block;object-fit:contain}
-.appbtn .nm{font-size:11px;font-weight:700;line-height:1.05;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.appbtn{min-height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:6px 2px;cursor:pointer;font:inherit;color:var(--ink)}
+.appbtn img{width:42px;height:42px;border-radius:10px;display:block;object-fit:contain}
+.appbtn .nm{font-size:10px;font-weight:700;line-height:1.05;text-align:center;word-break:break-word}
 .appbtn.on{border-color:var(--acc2);background:#eef6f6;box-shadow:inset 0 0 0 2px var(--acc)}
 .row{display:flex;gap:8px}
 .row>*{flex:1}
@@ -127,7 +127,7 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v6';
+var KEY='zapis_v1', VER='v7';
 var APPS=[
   {k:'dofa',n:'DofaMin',e:'🏠',i:'a-dofa.png'},
   {k:'svalka',n:'Свалка',e:'🗑️',i:'a-svalka.png'},
