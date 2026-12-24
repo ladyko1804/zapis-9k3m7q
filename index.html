@@ -24,6 +24,11 @@ textarea{min-height:96px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1.5px solid var(--acc);background:#fff;color:var(--acc2);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc2)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.appbtn{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:4px;cursor:pointer;font:inherit;color:var(--ink)}
+.appbtn img{width:56px;height:56px;border-radius:12px;display:block;object-fit:contain}
+.appbtn .nm{font-size:11px;font-weight:700;line-height:1.05;text-align:center}
+.appbtn.on{border-color:var(--acc2);background:#eef6f6;box-shadow:inset 0 0 0 2px var(--acc)}
 .row{display:flex;gap:8px}
 .row>*{flex:1}
 .btn{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:16px;cursor:pointer;background:var(--acc);color:#fff}
@@ -75,7 +80,7 @@ nav button span{display:block;font-size:18px}
     <div style="font-size:11px;color:var(--mut);margin-top:4px">Нужен, чтобы запись улетала ко мне. Без него — просто копится на телефоне.</div>
 
     <label>Куда</label>
-    <div class="chips" id="apps"></div>
+    <div class="cards" id="apps"></div>
 
     <div id="domExtra" style="display:none">
       <label>Важность и срочность</label>
@@ -108,13 +113,13 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v3';
+var KEY='zapis_v1', VER='v4';
 var APPS=[
-  {k:'dofa',n:'DofaMin',e:'🏠'},
-  {k:'svalka',n:'Свалка',e:'🗑️'},
-  {k:'kopilka',n:'Копилка',e:'💰'},
-  {k:'vino',n:'VinoTuo',e:'🍷'},
-  {k:'notabene',n:'Nota Bene',e:'🗂️'}
+  {k:'dofa',n:'DofaMin',e:'🏠',i:'a-dofa.png'},
+  {k:'svalka',n:'Свалка',e:'🗑️',i:'a-svalka.png'},
+  {k:'kopilka',n:'Копилка',e:'💰',i:'a-kopilka.png'},
+  {k:'vino',n:'VinoTuo',e:'🍷',i:'a-vino.png'},
+  {k:'notabene',n:'Nota Bene',e:'🗂️',i:'a-notabene.png'}
 ];
 var PLACES=[['home','Дом','🏠'],['trip','Поехать','🚗'],['walk','Дойти','🚶'],['pc','За компьютером','💻'],['phone','Позвонить','📞'],['write','Написать','✍️'],['think','Подумать','🧠']];
 
@@ -128,7 +133,7 @@ function nowStr(){var d=new Date(),p=function(n){return (n<10?'0':'')+n;};return
 
 function renderApps(){
   document.getElementById('apps').innerHTML=APPS.map(function(a){
-    return '<button class="chip'+(S.app===a.k?' on':'')+'" data-app="'+a.k+'">'+a.e+' '+a.n+'</button>';
+    return '<button class="appbtn'+(S.app===a.k?' on':'')+'" data-app="'+a.k+'"><img src="'+a.i+'" alt=""><span class="nm">'+esc(a.n)+'</span></button>';
   }).join('');
   document.getElementById('domExtra').style.display=(S.app==='dofa')?'block':'none';
   document.getElementById('eis').innerHTML=document.querySelectorAll('#eis .chip').length?document.getElementById('eis').innerHTML:'';
@@ -157,24 +162,84 @@ function sync(){save();renderApps();renderHist();
   var tk=document.getElementById('ydtok'); if(tk&&!tk.value)tk.value=ydTok();
 document.getElementById('ver').textContent=VER;}
 
-/* --- голос --- */
-var rec=null,recOn=false;
+/* --- голос: слушаю, пока не будет 3 секунд тишины --- */
+var rec=null,recOn=false,recFinal='',recTimer=null,recStopping=false,recTries=0,recStart=0;
+function bumpSilence(){
+  clearTimeout(recTimer);
+  recTimer=setTimeout(function(){
+    document.getElementById('recstate').textContent='Пауза 3 с — заканчиваю…';
+    finishVoice();
+  },3000);
+}
 function startVoice(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast('Голос тут не работает — напиши текстом');return;}
+  recFinal=(document.getElementById('txt').value||'').trim();
+  recStopping=false;recTries=0;recStart=Date.now();
+  listen(true);
+}
+function listen(first){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var self=null;
   try{
-    rec=new SR();rec.lang='ru-RU';rec.interimResults=true;rec.continuous=false;
-    var got='';
-    rec.onresult=function(ev){var t='';for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;got=t;document.getElementById('txt').value=t;};
-    rec.onerror=function(){toast('Не расслышал');setRec(false);};
-    rec.onend=function(){setRec(false);};
-    rec.start();setRec(true);toast('Говори…');
+    self=new SR();rec=self;self.lang='ru-RU';self.interimResults=true;self.continuous=true;
+    self.onresult=function(ev){
+      if(rec!==self)return;                 /* событие от старого движка — пропускаем */
+      var fin='',inter='';
+      for(var i=ev.resultIndex;i<ev.results.length;i++){
+        var r=ev.results[i];
+        if(r.isFinal) fin+=r[0].transcript;
+        else inter+=r[0].transcript;
+      }
+      if(fin.trim())recFinal=(recFinal?recFinal+' ':'')+fin.trim();
+      var el=document.getElementById('txt');
+      el.value=(recFinal+(inter?' '+inter:'')).trim();
+      el.dispatchEvent(new Event('input'));
+      document.getElementById('recstate').textContent='Слушаю… молчишь 3 секунды — закончу';
+      bumpSilence();                        /* тишину считаю только от слов */
+    };
+    self.onerror=function(e){
+      if(rec!==self)return;
+      var er=(e&&e.error)||'';
+      if(er==='no-speech'||er==='aborted')return;      /* пауза — не ошибка */
+      if(er==='not-allowed'||er==='service-not-allowed'){toast('Микрофон не разрешён');recStopping=true;setRec(false);return;}
+      toast('Голос: '+er);
+    };
+    self.onend=function(){
+      if(rec!==self)return;                 /* старый экземпляр — не трогаем */
+      if(recStopping||!recOn){setRec(false);return;}
+      recTries++;
+      if(recTries>25||Date.now()-recStart>120000){finishVoice();return;}
+      setTimeout(function(){ if(recOn&&!recStopping&&rec===self) listen(false); },200);
+    };
+    self.start();
+    if(first){
+      setRec(true);bumpSilence();toast('Говори… пауза 3 секунды — и я закончу');
+      document.getElementById('recstate').textContent='Слушаю… молчишь 3 секунды — закончу';
+    }
   }catch(e){toast('Голос не запустился');setRec(false);}
+}
+function finishVoice(){
+  recStopping=true;clearTimeout(recTimer);
+  var el=document.getElementById('txt');
+  if(recFinal)el.value=recFinal.trim();
+  el.dispatchEvent(new Event('input'));
+  try{rec&&rec.stop();}catch(e){}
+  setRec(false);
+  document.getElementById('recstate').textContent='Записано';
+  toast('Записал');
+}
+function stopVoiceNow(){
+  recStopping=true;clearTimeout(recTimer);
+  try{rec&&rec.stop();}catch(e){}
+  setRec(false);
+  if(recFinal){var el=document.getElementById('txt');el.value=recFinal.trim();el.dispatchEvent(new Event('input'));}
+  document.getElementById('recstate').textContent='';
 }
 function setRec(on){
   recOn=on;var b=document.getElementById('mic');b.className='mic'+(on?' on':'');
   b.textContent=on?'⏹':'🎤';
-  document.getElementById('recstate').textContent=on?'Слушаю…':''; 
+  if(!on)document.getElementById('recstate').textContent=''; 
 }
 
 /* --- отправка --- */
@@ -264,7 +329,7 @@ document.addEventListener('click',function(e){
   if(rb){var rid=rb.getAttribute('data-retry');var ri=S.items.filter(function(x){return x.id===rid;})[0];
     if(ri){toast('Повторяю отправку…');retryOne(ri).then(function(){if(ri.ok)toast('Ушло');else toast('Опять не ушло: '+(ri.err||''));});}
     return;}
-  if(t.id==='mic'){if(recOn){try{rec.stop();}catch(e){}setRec(false);}else startVoice();return;}
+  if(t.id==='mic'){if(recOn){stopVoiceNow();}else startVoice();return;}
   if(t.id==='refBtn'){
     if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});});}
     if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
