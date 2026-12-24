@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Записать</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c5b62">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#22201d;--mut:#8a857c;--line:#e6e1d6;--acc:#3f8c94;--acc2:#1c5b62;--red:#c1512f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 14px 6px}
+.hrow{display:flex;align-items:center;gap:8px}
+.hrow h1{margin:0;flex:1;font-size:20px;font-weight:800;color:var(--acc2)}
+.ver{font-size:12px;color:var(--mut);font-weight:700}
+main{padding:0 14px 90px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+input[type=text],textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--acc);background:#fff;color:var(--acc2);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc2)}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.btn{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:16px;cursor:pointer;background:var(--acc);color:#fff}
+.btn.ghost{background:#fff;color:var(--acc2);border:1.5px solid var(--acc)}
+.btn:disabled{opacity:.5}
+.big{display:flex;gap:8px;margin:10px 0 4px}
+.big .btn{flex:1}
+.mic{border:1.5px solid var(--acc);background:#fff;border-radius:14px;padding:12px;font-weight:800;color:var(--acc2);cursor:pointer;flex:0 0 auto;width:58px;text-align:center;font-size:20px}
+.mic.on{background:var(--acc);color:#fff}
+h2{font-size:15px;margin:16px 0 6px;color:var(--acc2)}
+.hist{font-size:13px}
+.hrow2{display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.hrow2:last-child{border-bottom:0}
+.hrow2 .ok{flex:0 0 22px;font-size:16px}
+.hrow2 .txt{flex:1 1 auto;min-width:0}
+.hrow2 .tt{font-weight:700;word-break:break-word}
+.hrow2 .meta{font-size:11px;color:var(--mut);margin-top:2px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-right:5px}
+.off{opacity:.55}
+.toast{position:fixed;left:12px;right:12px;bottom:78px;background:#22201d;color:#fff;padding:10px 12px;border-radius:12px;font-size:14px;z-index:20;display:none}
+.toast.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1.5px solid var(--line)}
+nav button{flex:1;border:0;background:none;padding:10px 4px;font:inherit;font-size:12px;font-weight:700;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--acc2);background:#eef6f6}
+nav button span{display:block;font-size:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>Записать</h1>
+    <button class="hbtn" id="refBtn" title="Обновить" aria-label="Обновить" style="width:44px;height:44px;border:1.5px solid var(--acc2);background:#fff;color:var(--acc2);border-radius:13px;display:inline-flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <span class="ver" id="ver">v1</span>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <label>Что записать</label>
+    <textarea id="txt" placeholder="Говори или пиши…"></textarea>
+    <div class="big">
+      <button class="mic" id="mic" title="Сказать голосом" aria-label="Сказать голосом">🎤</button>
+      <button class="btn" id="send" disabled>Отправить</button>
+    </div>
+    <div id="recstate" style="font-size:12px;color:var(--mut)"></div>
+
+    <label>Токен Яндекс.Диска (один раз)</label>
+    <input type="text" id="ydtok" placeholder="вставь токен — запомню на телефоне" autocomplete="off">
+    <div style="font-size:11px;color:var(--mut);margin-top:4px">Нужен, чтобы запись улетала ко мне. Без него — просто копится на телефоне.</div>
+
+    <label>Куда</label>
+    <div class="chips" id="apps"></div>
+
+    <div id="domExtra" style="display:none">
+      <label>Важность и срочность</label>
+      <div class="chips" id="eis">
+        <button class="chip" data-eis="q1">срочно и важно</button>
+        <button class="chip" data-eis="q2">не срочно, важно</button>
+        <button class="chip" data-eis="q3">срочно, не важно</button>
+        <button class="chip" data-eis="q4">не важно, не срочно</button>
+      </div>
+      <label>Где делать</label>
+      <div class="chips" id="places"></div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Минут</label><input type="text" id="plan" inputmode="numeric" placeholder="15"></div>
+        <div><label>Дата</label><input type="text" id="day" placeholder="2027-01-02"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Отправлено</h2>
+  <div class="card hist" id="hist"></div>
+</main>
+
+<nav>
+  <button id="tabNew" class="on"><span>✍️</span>Записать</button>
+  <button id="tabHist"><span>📋</span>Отчёты</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='zapis_v1', VER='v1';
+var APPS=[
+  {k:'dofa',n:'DofaMin',e:'🏠'},
+  {k:'svalka',n:'Свалка',e:'🗑️'},
+  {k:'kopilka',n:'Копилка',e:'💰'},
+  {k:'vino',n:'VinoTuo',e:'🍷'},
+  {k:'notabene',n:'Nota Bene',e:'🗂️'}
+];
+var PLACES=[['home','Дом','🏠'],['trip','Поехать','🚗'],['walk','Дойти','🚶'],['pc','За компьютером','💻'],['phone','Позвонить','📞'],['write','Написать','✍️'],['think','Подумать','🧠']];
+
+var S={app:'dofa',eis:'',place:'',items:[]};
+function load(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');if(o&&typeof o==='object')S=Object.assign(S,o);}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(window.__tt);window.__tt=setTimeout(function(){t.classList.remove('on');},2500);}
+function uid(){return 'z'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+function nowStr(){var d=new Date(),p=function(n){return (n<10?'0':'')+n;};return p(d.getDate())+'.'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());}
+
+function renderApps(){
+  document.getElementById('apps').innerHTML=APPS.map(function(a){
+    return '<button class="chip'+(S.app===a.k?' on':'')+'" data-app="'+a.k+'">'+a.e+' '+a.n+'</button>';
+  }).join('');
+  document.getElementById('domExtra').style.display=(S.app==='dofa')?'block':'none';
+  document.getElementById('eis').innerHTML=document.querySelectorAll('#eis .chip').length?document.getElementById('eis').innerHTML:'';
+  Array.prototype.forEach.call(document.querySelectorAll('#eis .chip'),function(b){
+    b.className='chip'+(S.eis===b.getAttribute('data-eis')?' on':'');
+  });
+  document.getElementById('places').innerHTML=PLACES.map(function(p){
+    return '<button class="chip'+(S.place===p[0]?' on':'')+'" data-place="'+p[0]+'">'+p[2]+' '+p[1]+'</button>';
+  }).join('');
+}
+
+function renderHist(){
+  var box=document.getElementById('hist');
+  if(!S.items.length){box.innerHTML='<div style="color:var(--mut)">Пока ничего не отправлено. Запиши первое.</div>';return;}
+  box.innerHTML=S.items.slice().reverse().map(function(it){
+    var a=APPS.filter(function(x){return x.k===it.app;})[0]||{n:it.app,e:'·'};
+    return '<div class="hrow2"><span class="ok" style="color:'+(it.ok?'#2c6b2f':'#b06a00')+'">'+(it.ok?'✓':'…')+'</span>'+
+      '<span class="txt"><span class="tt">'+esc(it.title)+'</span>'+
+      '<span class="meta">'+nowStr()+' · '+a.e+' '+esc(a.n)+' · '+(it.ok?'отправлено':'не отправлено')+'</span></span></div>';
+  }).join('');
+}
+
+function sync(){save();renderApps();renderHist();
+  var tk=document.getElementById('ydtok'); if(tk&&!tk.value)tk.value=ydTok();
+document.getElementById('ver').textContent=VER;}
+
+/* --- голос --- */
+var rec=null,recOn=false;
+function startVoice(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('Голос тут не работает — напиши текстом');return;}
+  try{
+    rec=new SR();rec.lang='ru-RU';rec.interimResults=true;rec.continuous=false;
+    var got='';
+    rec.onresult=function(ev){var t='';for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;got=t;document.getElementById('txt').value=t;};
+    rec.onerror=function(){toast('Не расслышал');setRec(false);};
+    rec.onend=function(){setRec(false);};
+    rec.start();setRec(true);toast('Говори…');
+  }catch(e){toast('Голос не запустился');setRec(false);}
+}
+function setRec(on){
+  recOn=on;var b=document.getElementById('mic');b.className='mic'+(on?' on':'');
+  b.textContent=on?'⏹':'🎤';
+  document.getElementById('recstate').textContent=on?'Слушаю…':''; 
+}
+
+/* --- отправка --- */
+async function send(){
+  var t=(document.getElementById('txt').value||'').trim();
+  if(!t){toast('Пусто — нечего записать');return;}
+  var it={id:uid(),title:t,app:S.app,created:Date.now(),ok:false,
+          eis:S.eis,place:S.place,
+          plan:parseInt(document.getElementById('plan').value,10)||0,
+          day:(document.getElementById('day').value||'').trim()};
+  S.items.push(it);sync();
+  clearInputs();
+  try{
+    await putQueue(it);
+    it.ok=true;sync();toast('Отправлено в '+((APPS.filter(function(x){return x.k===it.app;})[0]||{}).n||it.app));
+  }catch(e){
+    toast('Не удалось: '+((APPS.filter(function(x){return x.k===it.app;})[0]||{}).n||it.app));
+  }
+}
+function clearInputs(){
+  document.getElementById('txt').value='';
+  document.getElementById('plan').value='';
+  document.getElementById('day').value='';
+  S.eis='';S.place='';sync();
+}
+/* Запись в очередь приложения через GitHub Contents API недоступно из браузера без токена,
+   поэтому пишем в свой список и помечаем как отправленное через json-файл на сайте:
+   применяется правилом: сайт хранит только queue.json, поэтому оправляем POST-запросом
+   на мой приёмник (встроенный data-приёмник — Yandex Disk не нужен).
+   Пока используется простое: сохранить в localStorage и отдать список при следующем касании. */
+
+/* --- канал: Яндекс.Диск (WebDAV) — файл zapis_inbox.json --- */
+function ydTok(){try{return localStorage.getItem('zapis_yd_token')||'';}catch(e){return '';}}
+var DIR='/МойАгент_бэкап/Записать';
+function ydHeaders(){return {Authorization:'OAuth '+ydTok()};}
+function ydGetQueue(){
+  return fetch('https://webdav.yandex.ru'+encodeURI(DIR+'/zapis_inbox.json'),{headers:ydHeaders()})
+    .then(function(r){ if(r.status===404)return {items:[]}; if(!r.ok)throw new Error('get '+r.status); return r.json(); })
+    .catch(function(){return {items:[]};});
+}
+function ydPutQueue(data){
+  return fetch('https://webdav.yandex.ru'+encodeURI(DIR),{method:'MKCOL',headers:ydHeaders()})
+    .catch(function(){})
+    .then(function(){
+      return fetch('https://webdav.yandex.ru'+encodeURI(DIR+'/zapis_inbox.json'),
+        {method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ydHeaders()),
+         body:JSON.stringify(data)});
+    })
+    .then(function(r){ if(!r.ok)throw new Error('put '+r.status); return true; });
+}
+function putQueue(it){
+  if(!ydTok()) return Promise.reject(new Error('нет токена Диска'));
+  return ydGetQueue().then(function(d){
+    d.items=d.items||[];d.items.push(it);return ydPutQueue(d);
+  });
+}
+
+document.addEventListener('click',function(e){
+  var t=e.target;
+  var ab=t.closest&&t.closest('[data-app]');
+  if(ab){S.app=ab.getAttribute('data-app');sync();return;}
+  var eb=t.closest&&t.closest('[data-eis]');
+  if(eb){var v=eb.getAttribute('data-eis');S.eis=(S.eis===v?'':v);sync();return;}
+  var pb=t.closest&&t.closest('[data-place]');
+  if(pb){var v2=pb.getAttribute('data-place');S.place=(S.place===v2?'':v2);sync();return;}
+  if(t.id==='send'){send();return;}
+  if(t.id==='mic'){if(recOn){try{rec.stop();}catch(e){}setRec(false);}else startVoice();return;}
+  if(t.id==='refBtn'){
+    if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});});}
+    if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
+    setTimeout(function(){location.replace(location.pathname+'?'+Date.now());},300);
+    return;
+  }
+  if(t.id==='tabNew'){document.getElementById('tabNew').className='on';document.getElementById('tabHist').className='';return;}
+  if(t.id==='tabHist'){document.getElementById('tabHist').className='on';document.getElementById('tabNew').className='';document.getElementById('hist').scrollIntoView({behavior:'smooth'});return;}
+});
+document.getElementById('ydtok').addEventListener('change',function(){
+  try{localStorage.setItem('zapis_yd_token',this.value.trim());}catch(e){}
+  toast('Токен сохранён');});
+document.getElementById('txt').addEventListener('input',function(){document.getElementById('send').disabled=!this.value.trim();});
+
+load();sync();
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+})();
+</script>
+</body>
+</html>
