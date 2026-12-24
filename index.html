@@ -75,9 +75,9 @@ nav button span{display:block;font-size:18px}
     </div>
     <div id="recstate" style="font-size:12px;color:var(--mut)"></div>
 
-    <label>Токен Яндекс.Диска (один раз)</label>
-    <input type="text" id="ydtok" placeholder="вставь токен — запомню на телефоне" autocomplete="off">
-    <div style="font-size:11px;color:var(--mut);margin-top:4px">Нужен, чтобы запись улетала ко мне. Без него — просто копится на телефоне.</div>
+    <label>Токен Яндекс.Диска</label>
+    <input type="text" id="ydtok" placeholder="уже есть — можно не вставлять" autocomplete="off">
+    <div id="tokstate" style="font-size:11px;color:var(--mut);margin-top:4px">Проверяю токен…</div>
 
     <label>Куда</label>
     <div class="cards" id="apps"></div>
@@ -113,7 +113,7 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v4';
+var KEY='zapis_v1', VER='v5';
 var APPS=[
   {k:'dofa',n:'DofaMin',e:'🏠',i:'a-dofa.png'},
   {k:'svalka',n:'Свалка',e:'🗑️',i:'a-svalka.png'},
@@ -159,7 +159,10 @@ function renderHist(){
 }
 
 function sync(){save();renderApps();renderHist();
-  var tk=document.getElementById('ydtok'); if(tk&&!tk.value)tk.value=ydTok();
+  var tk=document.getElementById('ydtok');
+  if(tk&&!tk.value)tk.placeholder=ydTok()?'токен уже есть — можно не вставлять':'вставь токен Диска';
+  var ts=document.getElementById('tokstate');
+  if(ts)ts.textContent=ydTok()?'Токен уже есть, общий с DofaMin — вставлять ничего не нужно.':'Токена в этом браузере нет — вставь его в поле выше, иначе записи копятся на телефоне.';
 document.getElementById('ver').textContent=VER;}
 
 /* --- голос: слушаю, пока не будет 3 секунд тишины --- */
@@ -273,7 +276,7 @@ function clearInputs(){
    Пока используется простое: сохранить в localStorage и отдать список при следующем касании. */
 
 /* --- канал: Яндекс.Диск через REST API (работает из браузера, WebDAV браузером блокируется) --- */
-function ydTok(){try{return localStorage.getItem('zapis_yd_token')||'';}catch(e){return '';}}
+function ydTok(){try{return (localStorage.getItem('ya_disk_token')||localStorage.getItem('zapis_yd_token')||'');}catch(e){return '';}}
 var DIR='/МойАгент_бэкап/Записать/in';
 function ydH(){return {Authorization:'OAuth '+ydTok()};}
 function ydErr(r,what){
@@ -340,8 +343,9 @@ document.addEventListener('click',function(e){
   if(t.id==='tabHist'){document.getElementById('tabHist').className='on';document.getElementById('tabNew').className='';document.getElementById('hist').scrollIntoView({behavior:'smooth'});return;}
 });
 document.getElementById('ydtok').addEventListener('change',function(){
-  try{localStorage.setItem('zapis_yd_token',this.value.trim());}catch(e){}
-  toast('Токен сохранён');retryPending();});
+  var v=this.value.trim();
+  try{localStorage.setItem('zapis_yd_token',v);if(v)localStorage.setItem('ya_disk_token',v);}catch(e){}
+  toast('Токен сохранён');sync();retryPending();});
 document.getElementById('txt').addEventListener('input',function(){document.getElementById('send').disabled=!this.value.trim();});
 
 load();sync();retryPending();
