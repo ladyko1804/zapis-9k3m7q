@@ -108,7 +108,7 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v2';
+var KEY='zapis_v1', VER='v3';
 var APPS=[
   {k:'dofa',n:'DofaMin',e:'🏠'},
   {k:'svalka',n:'Свалка',e:'🗑️'},
@@ -140,14 +140,16 @@ function renderApps(){
   }).join('');
 }
 
+function fmtTs(ts){var d=new Date(ts||Date.now()),p=function(n){return (n<10?'0':'')+n;};return p(d.getDate())+'.'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());}
+
 function renderHist(){
   var box=document.getElementById('hist');
   if(!S.items.length){box.innerHTML='<div style="color:var(--mut)">Пока ничего не отправлено. Запиши первое.</div>';return;}
   box.innerHTML=S.items.slice().reverse().map(function(it){
     var a=APPS.filter(function(x){return x.k===it.app;})[0]||{n:it.app,e:'·'};
-    return '<div class="hrow2"><span class="ok" style="color:'+(it.ok?'#2c6b2f':'#b06a00')+'">'+(it.ok?'✓':'…')+'</span>'+
+    return '<div class="hrow2"'+(it.ok?'':' data-retry="'+esc(it.id)+'"')+'><span class="ok" style="color:'+(it.ok?'#2c6b2f':'#b06a00')+'">'+(it.ok?'✓':'…')+'</span>'+
       '<span class="txt"><span class="tt">'+esc(it.title)+'</span>'+
-      '<span class="meta">'+nowStr()+' · '+a.e+' '+esc(a.n)+' · '+(it.ok?'отправлено':'не отправлено')+'</span></span></div>';
+      '<span class="meta">'+fmtTs(it.created)+' · '+a.e+' '+esc(a.n)+' · '+(it.ok?'отправлено':'не отправлено — нажми, чтобы повторить')+'</span></span></div>';
   }).join('');
 }
 
@@ -189,7 +191,8 @@ async function send(){
     await putQueue(it);
     it.ok=true;sync();toast('Отправлено в '+((APPS.filter(function(x){return x.k===it.app;})[0]||{}).n||it.app));
   }catch(e){
-    toast('Не удалось: '+((APPS.filter(function(x){return x.k===it.app;})[0]||{}).n||it.app));
+    it.err=(e&&e.message)||'ошибка';sync();
+    toast('Не ушло: '+it.err);
   }
 }
 function clearInputs(){
@@ -204,30 +207,48 @@ function clearInputs(){
    на мой приёмник (встроенный data-приёмник — Yandex Disk не нужен).
    Пока используется простое: сохранить в localStorage и отдать список при следующем касании. */
 
-/* --- канал: Яндекс.Диск (WebDAV) — файл zapis_inbox.json --- */
+/* --- канал: Яндекс.Диск через REST API (работает из браузера, WebDAV браузером блокируется) --- */
 function ydTok(){try{return localStorage.getItem('zapis_yd_token')||'';}catch(e){return '';}}
-var DIR='/МойАгент_бэкап/Записать';
-function ydHeaders(){return {Authorization:'OAuth '+ydTok()};}
-function ydGetQueue(){
-  return fetch('https://webdav.yandex.ru'+encodeURI(DIR+'/zapis_inbox.json'),{headers:ydHeaders()})
-    .then(function(r){ if(r.status===404)return {items:[]}; if(!r.ok)throw new Error('get '+r.status); return r.json(); })
-    .catch(function(){return {items:[]};});
+var DIR='/МойАгент_бэкап/Записать/in';
+function ydH(){return {Authorization:'OAuth '+ydTok()};}
+function ydErr(r,what){
+  return r.text().then(function(t){var m='';try{m=JSON.parse(t).message||'';}catch(e){m=t.slice(0,120);}
+    throw new Error(what+' ['+r.status+'] '+(m||''));});
 }
-function ydPutQueue(data){
-  return fetch('https://webdav.yandex.ru'+encodeURI(DIR),{method:'MKCOL',headers:ydHeaders()})
-    .catch(function(){})
-    .then(function(){
-      return fetch('https://webdav.yandex.ru'+encodeURI(DIR+'/zapis_inbox.json'),
-        {method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ydHeaders()),
-         body:JSON.stringify(data)});
-    })
-    .then(function(r){ if(!r.ok)throw new Error('put '+r.status); return true; });
+function mkdir(p){
+  return fetch('https://cloud-api.yandex.net/v1/disk/resources?path='+encodeURIComponent(p),{method:'PUT',headers:ydH()})
+    .then(function(r){ if(r.ok||r.status===409)return null; return ydErr(r,'папка'); });
 }
 function putQueue(it){
   if(!ydTok()) return Promise.reject(new Error('нет токена Диска'));
-  return ydGetQueue().then(function(d){
-    d.items=d.items||[];d.items.push(it);return ydPutQueue(d);
-  });
+  return mkdir('/МойАгент_бэкап/Записать').then(function(){return mkdir(DIR);})
+    .then(function(){
+      return fetch('https://cloud-api.yandex.net/v1/disk/resources/upload?overwrite=true&path='+
+        encodeURIComponent(DIR+'/'+it.id+'.json'),{headers:ydH()});
+    })
+    .then(function(r){ if(!r.ok)return ydErr(r,'ссылка на загрузку'); return r.json(); })
+    .then(function(j){
+      if(!j||!j.href) throw new Error('нет ссылки на загрузку');
+      return fetch(j.href,{method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({items:[it]})});
+    })
+    .then(function(r){ if(!r.ok) throw new Error('загрузка ['+r.status+']'); return true; });
+}
+var sending=false;
+function retryOne(it){
+  if(!it||it.ok)return Promise.resolve();
+  return putQueue(it).then(function(){it.ok=true;sync();}).catch(function(e){it.err=(e&&e.message)||'ошибка';sync();});
+}
+function retryPending(){
+  if(sending||!ydTok())return;
+  var pend=S.items.filter(function(x){return !x.ok;});
+  if(!pend.length)return;
+  sending=true;
+  var i=0;
+  (function next(){
+    if(i>=pend.length){sending=false;sync();return;}
+    retryOne(pend[i++]).then(next,next);
+  })();
 }
 
 document.addEventListener('click',function(e){
@@ -239,6 +260,10 @@ document.addEventListener('click',function(e){
   var pb=t.closest&&t.closest('[data-place]');
   if(pb){var v2=pb.getAttribute('data-place');S.place=(S.place===v2?'':v2);sync();return;}
   if(t.id==='send'){send();return;}
+  var rb=t.closest&&t.closest('[data-retry]');
+  if(rb){var rid=rb.getAttribute('data-retry');var ri=S.items.filter(function(x){return x.id===rid;})[0];
+    if(ri){toast('Повторяю отправку…');retryOne(ri).then(function(){if(ri.ok)toast('Ушло');else toast('Опять не ушло: '+(ri.err||''));});}
+    return;}
   if(t.id==='mic'){if(recOn){try{rec.stop();}catch(e){}setRec(false);}else startVoice();return;}
   if(t.id==='refBtn'){
     if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});});}
@@ -251,10 +276,10 @@ document.addEventListener('click',function(e){
 });
 document.getElementById('ydtok').addEventListener('change',function(){
   try{localStorage.setItem('zapis_yd_token',this.value.trim());}catch(e){}
-  toast('Токен сохранён');});
+  toast('Токен сохранён');retryPending();});
 document.getElementById('txt').addEventListener('input',function(){document.getElementById('send').disabled=!this.value.trim();});
 
-load();sync();
+load();sync();retryPending();
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 })();
 </script>
