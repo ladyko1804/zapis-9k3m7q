@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Записать</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1c5b62">
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--ink:#22201d;--mut:#8a857c;--line:#e6e1d6;--acc:#3f8c94;--acc2:#1c5b62;--red:#c1512f}
@@ -52,7 +54,7 @@ nav button span{display:block;font-size:18px}
 <body>
 <header>
   <div class="hrow">
-    <h1>Записать</h1>
+    <h1><img src="icon-192.png" alt="" style="width:28px;height:28px;border-radius:8px;vertical-align:-6px;margin-right:7px">Записать</h1>
     <button class="hbtn" id="refBtn" title="Обновить" aria-label="Обновить" style="width:44px;height:44px;border:1.5px solid var(--acc2);background:#fff;color:var(--acc2);border-radius:13px;display:inline-flex;align-items:center;justify-content:center;padding:0"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></button>
     <span class="ver" id="ver">v1</span>
   </div>
@@ -106,7 +108,7 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v1';
+var KEY='zapis_v1', VER='v2';
 var APPS=[
   {k:'dofa',n:'DofaMin',e:'🏠'},
   {k:'svalka',n:'Свалка',e:'🗑️'},
