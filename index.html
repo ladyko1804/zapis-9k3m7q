@@ -85,6 +85,9 @@ nav button span{display:block;font-size:18px}
     <input type="file" id="camIn" accept="image/*" capture="environment" style="display:none">
     <input type="file" id="galIn" accept="image/*" style="display:none">
     <div class="phint" id="phint"></div>
+    <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);font-weight:600;margin:8px 0 0">
+      <input type="checkbox" id="autoSend" checked style="width:20px;height:20px;flex:0 0 20px">Отправлять сразу, как договорю (для руля)
+    </label>
     <div id="recstate" style="font-size:12px;color:var(--mut)"></div>
 
     <div id="tokstate" style="font-size:11px;color:var(--mut);margin-top:8px">Проверяю токен…</div>
@@ -128,7 +131,7 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v8';
+var KEY='zapis_v1', VER='v9';
 var APPS=[
   {k:'dofa',n:'DofaMin',e:'🏠',i:'a-dofa.png'},
   {k:'svalka',n:'Свалка',e:'🗑️',i:'a-svalka.png'},
@@ -246,6 +249,12 @@ function finishVoice(){
   setRec(false);
   document.getElementById('recstate').textContent='Записано';
   toast('Записал');
+  if(autoSendOn()&&(el.value||'').trim()){
+    setTimeout(function(){ send(); },400);
+  }
+}
+function autoSendOn(){
+  try{var v=localStorage.getItem('zapis_autosend');return v===null?true:v==='1';}catch(e){return true;}
 }
 function stopVoiceNow(){
   recStopping=true;clearTimeout(recTimer);
@@ -409,6 +418,8 @@ document.getElementById('txt').addEventListener('input',function(){document.getE
 document.getElementById('camIn').addEventListener('change',function(){takeFile(this.files&&this.files[0]);this.value='';});
 document.getElementById('galIn').addEventListener('change',function(){takeFile(this.files&&this.files[0]);this.value='';});
 
+var as=document.getElementById('autoSend');
+if(as){as.checked=autoSendOn();as.addEventListener('change',function(){try{localStorage.setItem('zapis_autosend',this.checked?'1':'0');}catch(e){}});}
 load();sync();retryPending();
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 })();
