@@ -18,6 +18,9 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 14px 6p
 .ver{font-size:12px;color:var(--mut);font-weight:700}
 main{padding:0 14px 90px}
 .card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.photobar{display:flex;align-items:center;gap:8px;margin:8px 0 2px}
+.pbtn{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--acc);background:#fff;color:var(--acc2);font-size:24px;line-height:1;cursor:pointer;flex:0 0 auto;padding:0}
+.phint{font-size:12px;color:var(--mut)}
 label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
 input[type=text],textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:inherit;background:#fff;color:var(--ink)}
 textarea{min-height:96px;resize:vertical}
@@ -69,9 +72,20 @@ nav button span{display:block;font-size:18px}
   <div class="card">
     <label>Что записать</label>
     <textarea id="txt" placeholder="Говори или пиши…"></textarea>
+    <div class="photobar">
+      <button class="pbtn" id="camBtn" title="Сфотографировать" aria-label="Сфотографировать">📷</button>
+      <button class="pbtn" id="galBtn" title="Выбрать из галереи" aria-label="Выбрать из галереи">🖼</button>
+      <span class="phint" id="phint">Фото к записи — не обязательно</span>
+    </div>
+    <input type="file" id="camIn" accept="image/*" capture="environment" style="display:none">
+    <input type="file" id="galIn" accept="image/*" style="display:none">
+    <div id="picbox" style="display:none;margin:8px 0 2px;position:relative">
+      <img id="picimg" alt="" style="max-width:100%;max-height:170px;border-radius:12px;display:block">
+      <button id="picDel" title="Убрать фото" style="position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:0;background:#22201d;color:#fff;font-size:16px;cursor:pointer">✕</button>
+    </div>
     <div class="big">
       <button class="mic" id="mic" title="Сказать голосом" aria-label="Сказать голосом">🎤</button>
-      <button class="btn" id="send" disabled>Отправить</button>
+      <button class="btn" id="send">Отправить</button>
     </div>
     <div id="recstate" style="font-size:12px;color:var(--mut)"></div>
 
@@ -113,7 +127,7 @@ nav button span{display:block;font-size:18px}
 <script>
 (function(){
 'use strict';
-var KEY='zapis_v1', VER='v5';
+var KEY='zapis_v1', VER='v6';
 var APPS=[
   {k:'dofa',n:'DofaMin',e:'🏠',i:'a-dofa.png'},
   {k:'svalka',n:'Свалка',e:'🗑️',i:'a-svalka.png'},
@@ -123,7 +137,7 @@ var APPS=[
 ];
 var PLACES=[['home','Дом','🏠'],['trip','Поехать','🚗'],['walk','Дойти','🚶'],['pc','За компьютером','💻'],['phone','Позвонить','📞'],['write','Написать','✍️'],['think','Подумать','🧠']];
 
-var S={app:'dofa',eis:'',place:'',items:[]};
+var S={app:'dofa',eis:'',place:'',items:[],pic:''};
 function load(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');if(o&&typeof o==='object')S=Object.assign(S,o);}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -153,12 +167,12 @@ function renderHist(){
   box.innerHTML=S.items.slice().reverse().map(function(it){
     var a=APPS.filter(function(x){return x.k===it.app;})[0]||{n:it.app,e:'·'};
     return '<div class="hrow2"'+(it.ok?'':' data-retry="'+esc(it.id)+'"')+'><span class="ok" style="color:'+(it.ok?'#2c6b2f':'#b06a00')+'">'+(it.ok?'✓':'…')+'</span>'+
-      '<span class="txt"><span class="tt">'+esc(it.title)+'</span>'+
+      '<span class="txt"><span class="tt">'+(it.photo?'📷 ':'')+esc(it.title)+'</span>'+
       '<span class="meta">'+fmtTs(it.created)+' · '+a.e+' '+esc(a.n)+' · '+(it.ok?'отправлено':'не отправлено — нажми, чтобы повторить')+'</span></span></div>';
   }).join('');
 }
 
-function sync(){save();renderApps();renderHist();
+function sync(){save();renderApps();renderHist();renderPic();
   var tk=document.getElementById('ydtok');
   if(tk&&!tk.value)tk.placeholder=ydTok()?'токен уже есть — можно не вставлять':'вставь токен Диска';
   var ts=document.getElementById('tokstate');
@@ -245,19 +259,59 @@ function setRec(on){
   if(!on)document.getElementById('recstate').textContent=''; 
 }
 
+/* --- фото к записи --- */
+function renderPic(){
+  var box=document.getElementById('picbox'),im=document.getElementById('picimg');
+  if(S.pic){im.src=S.pic;box.style.display='block';document.getElementById('phint').textContent='Фото есть — уйдёт вместе с записью';}
+  else{box.style.display='none';im.removeAttribute('src');document.getElementById('phint').textContent='Фото к записи — не обязательно';}
+}
+function takeFile(f){
+  if(!f)return;
+  var fr=new FileReader();
+  fr.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var max=1600,w=img.width,h=img.height;
+      if(Math.max(w,h)>max){var k=max/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
+      var c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      S.pic=c.toDataURL('image/jpeg',0.82);
+      renderPic();save();toast('Фото прикреплено');
+    };
+    img.onerror=function(){toast('Картинка не открылась');};
+    img.src=fr.result;
+  };
+  fr.readAsDataURL(f);
+}
+function dataURLBlob(d){
+  var p=d.split(','),b=atob(p[1]),u=new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  return new Blob([u],{type:'image/jpeg'});
+}
+function ydPutFile(path,blob){
+  return fetch('https://cloud-api.yandex.net/v1/disk/resources/upload?overwrite=true&path='+encodeURIComponent(path),{headers:ydH()})
+    .then(function(r){ if(!r.ok)return ydErr(r,'ссылка на фото'); return r.json(); })
+    .then(function(j){ if(!j||!j.href)throw new Error('нет ссылки на фото');
+      return fetch(j.href,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:blob}); })
+    .then(function(r){ if(!r.ok)throw new Error('фото ['+r.status+']'); return true; });
+}
+
 /* --- отправка --- */
 async function send(){
   var t=(document.getElementById('txt').value||'').trim();
-  if(!t){toast('Пусто — нечего записать');return;}
-  var it={id:uid(),title:t,app:S.app,created:Date.now(),ok:false,
+  if(!t && !S.pic){toast('Пусто — напиши, скажи или прикрепи фото');return;}
+  var id=uid();
+  var it={id:id,title:t||'📷 фото',app:S.app,created:Date.now(),ok:false,
           eis:S.eis,place:S.place,
           plan:parseInt(document.getElementById('plan').value,10)||0,
           day:(document.getElementById('day').value||'').trim()};
+  if(S.pic){it.photo=id+'.jpg';it.pic=S.pic;}
   S.items.push(it);sync();
   clearInputs();
   try{
     await putQueue(it);
-    it.ok=true;sync();toast('Отправлено в '+((APPS.filter(function(x){return x.k===it.app;})[0]||{}).n||it.app));
+    it.ok=true;it.pic=null;sync();save();
+    toast('Отправлено в '+((APPS.filter(function(x){return x.k===it.app;})[0]||{}).n||it.app));
   }catch(e){
     it.err=(e&&e.message)||'ошибка';sync();
     toast('Не ушло: '+it.err);
@@ -267,7 +321,7 @@ function clearInputs(){
   document.getElementById('txt').value='';
   document.getElementById('plan').value='';
   document.getElementById('day').value='';
-  S.eis='';S.place='';sync();
+  S.eis='';S.place='';S.pic='';renderPic();sync();
 }
 /* Запись в очередь приложения через GitHub Contents API недоступно из браузера без токена,
    поэтому пишем в свой список и помечаем как отправленное через json-файл на сайте:
@@ -290,6 +344,7 @@ function mkdir(p){
 function putQueue(it){
   if(!ydTok()) return Promise.reject(new Error('нет токена Диска'));
   return mkdir('/МойАгент_бэкап/Записать').then(function(){return mkdir(DIR);})
+    .then(function(){ if(it.photo&&it.pic) return ydPutFile(DIR+'/'+it.photo,dataURLBlob(it.pic)); })
     .then(function(){
       return fetch('https://cloud-api.yandex.net/v1/disk/resources/upload?overwrite=true&path='+
         encodeURIComponent(DIR+'/'+it.id+'.json'),{headers:ydH()});
@@ -328,6 +383,9 @@ document.addEventListener('click',function(e){
   var pb=t.closest&&t.closest('[data-place]');
   if(pb){var v2=pb.getAttribute('data-place');S.place=(S.place===v2?'':v2);sync();return;}
   if(t.id==='send'){send();return;}
+  if(t.id==='camBtn'){document.getElementById('camIn').click();return;}
+  if(t.id==='galBtn'){document.getElementById('galIn').click();return;}
+  if(t.id==='picDel'){S.pic='';renderPic();save();return;}
   var rb=t.closest&&t.closest('[data-retry]');
   if(rb){var rid=rb.getAttribute('data-retry');var ri=S.items.filter(function(x){return x.id===rid;})[0];
     if(ri){toast('Повторяю отправку…');retryOne(ri).then(function(){if(ri.ok)toast('Ушло');else toast('Опять не ушло: '+(ri.err||''));});}
@@ -346,7 +404,9 @@ document.getElementById('ydtok').addEventListener('change',function(){
   var v=this.value.trim();
   try{localStorage.setItem('zapis_yd_token',v);if(v)localStorage.setItem('ya_disk_token',v);}catch(e){}
   toast('Токен сохранён');sync();retryPending();});
-document.getElementById('txt').addEventListener('input',function(){document.getElementById('send').disabled=!this.value.trim();});
+document.getElementById('txt').addEventListener('input',function(){document.getElementById('send').disabled=false;});
+document.getElementById('camIn').addEventListener('change',function(){takeFile(this.files&&this.files[0]);this.value='';});
+document.getElementById('galIn').addEventListener('change',function(){takeFile(this.files&&this.files[0]);this.value='';});
 
 load();sync();retryPending();
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
