@@ -384,6 +384,13 @@ function retryPending(){
   })();
 }
 
+/* принудительное обновление: сброс кэшей + перезагрузка */
+async function hardReload(){
+  try{ if("serviceWorker" in navigator){ var rs=await navigator.serviceWorker.getRegistrations(); for(var i=0;i<rs.length;i++){ try{ await rs[i].update(); }catch(e){} } } }catch(e){}
+  try{ if(window.caches&&caches.keys){ var ks=await caches.keys(); for(var j=0;j<ks.length;j++){ try{ await caches.delete(ks[j]); }catch(e){} } } }catch(e){}
+  location.replace(location.pathname+(location.search?'&':'?')+'u='+Date.now());
+}
+
 document.addEventListener('click',function(e){
   var t=e.target;
   var ab=t.closest&&t.closest('[data-app]');
@@ -401,12 +408,7 @@ document.addEventListener('click',function(e){
     if(ri){toast('Повторяю отправку…');retryOne(ri).then(function(){if(ri.ok)toast('Ушло');else toast('Опять не ушло: '+(ri.err||''));});}
     return;}
   if(t.id==='mic'){if(recOn){stopVoiceNow();}else startVoice();return;}
-  if(t.id==='refBtn'){
-    if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});});}
-    if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}
-    setTimeout(function(){location.replace(location.pathname+'?'+Date.now());},300);
-    return;
-  }
+  if(t.id==='refBtn'){ hardReload(); return; }
   if(t.id==='tabNew'){document.getElementById('tabNew').className='on';document.getElementById('tabHist').className='';return;}
   if(t.id==='tabHist'){document.getElementById('tabHist').className='on';document.getElementById('tabNew').className='';document.getElementById('hist').scrollIntoView({behavior:'smooth'});return;}
 });
@@ -422,6 +424,37 @@ var as=document.getElementById('autoSend');
 if(as){as.checked=autoSendOn();as.addEventListener('change',function(){try{localStorage.setItem('zapis_autosend',this.checked?'1':'0');}catch(e){}});}
 load();sync();retryPending();
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+})();
+</script>
+<script>
+/* yd_token_save_hook: при сохранении копии на Диск кладём и токен в служебную папку */
+(function(){
+  var done=false;
+  function tok(){try{return localStorage.getItem('ya_disk_token')||''}catch(e){return ''}}
+  function save(){
+    if(done)return;
+    var t=tok();if(!t)return;
+    var dir='/МойАгент_бэкап/служебное',H={Authorization:'OAuth '+t};
+    var body=JSON.stringify({app:'Мой Агент',ya_disk_token:t,updated:new Date().toISOString()},null,1);
+    done=true;
+    fetch('https://cloud-api.yandex.net/v1/disk/resources?path='+encodeURIComponent(dir),{method:'PUT',headers:H})
+      .then(function(){return fetch('https://cloud-api.yandex.net/v1/disk/resources/upload?overwrite=true&path='+encodeURIComponent(dir+'/token_yadisk.json'),{headers:H});})
+      .then(function(r){return r.json();})
+      .then(function(j){if(!j||!j.href)throw new Error('no');return fetch(j.href,{method:'PUT',body:body});})
+      .catch(function(){done=false;});
+  }
+  var of=window.fetch;
+  if(of&&!window.__ydHook){
+    window.__ydHook=1;
+    window.fetch=function(u){
+      var p=of.apply(this,arguments);
+      try{
+        var url=String(u&&u.url?u.url:u);
+        if(url.indexOf('/v1/disk/resources/upload')>=0)p.then(function(r){if(r&&r.ok)save();}).catch(function(){});
+      }catch(e){}
+      return p;
+    };
+  }
 })();
 </script>
 </body>
