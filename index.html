@@ -408,7 +408,7 @@ document.addEventListener('click',function(e){
     if(ri){toast('Повторяю отправку…');retryOne(ri).then(function(){if(ri.ok)toast('Ушло');else toast('Опять не ушло: '+(ri.err||''));});}
     return;}
   if(t.id==='mic'){if(recOn){stopVoiceNow();}else startVoice();return;}
-  if(t.id==='refBtn'){ if(document.body.dataset.rb) return; document.body.dataset.rb='1'; toast('Обновляю…'); hardReload(); return; }
+  if(t.closest && t.closest('#refBtn')){ if(document.body.dataset.rb) return; document.body.dataset.rb='1'; toast('Обновляю…'); hardReload(); return; }
   if(t.id==='tabNew'){document.getElementById('tabNew').className='on';document.getElementById('tabHist').className='';return;}
   if(t.id==='tabHist'){document.getElementById('tabHist').className='on';document.getElementById('tabNew').className='';document.getElementById('hist').scrollIntoView({behavior:'smooth'});return;}
 });
