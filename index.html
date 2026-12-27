@@ -388,7 +388,7 @@ function retryPending(){
 async function hardReload(){
   try{ if("serviceWorker" in navigator){ var rs=await navigator.serviceWorker.getRegistrations(); for(var i=0;i<rs.length;i++){ try{ await rs[i].update(); }catch(e){} } } }catch(e){}
   try{ if(window.caches&&caches.keys){ var ks=await caches.keys(); for(var j=0;j<ks.length;j++){ try{ await caches.delete(ks[j]); }catch(e){} } } }catch(e){}
-  location.replace(location.pathname+(location.search?'&':'?')+'u='+Date.now());
+  try{ var _u=new URL(location.href); _u.searchParams.set('u',Date.now()); location.replace(_u.toString()); }catch(e){ location.replace(location.pathname+'?u='+Date.now()); }
 }
 
 document.addEventListener('click',function(e){
@@ -408,7 +408,7 @@ document.addEventListener('click',function(e){
     if(ri){toast('Повторяю отправку…');retryOne(ri).then(function(){if(ri.ok)toast('Ушло');else toast('Опять не ушло: '+(ri.err||''));});}
     return;}
   if(t.id==='mic'){if(recOn){stopVoiceNow();}else startVoice();return;}
-  if(t.id==='refBtn'){ hardReload(); return; }
+  if(t.id==='refBtn'){ if(document.body.dataset.rb) return; document.body.dataset.rb='1'; toast('Обновляю…'); hardReload(); return; }
   if(t.id==='tabNew'){document.getElementById('tabNew').className='on';document.getElementById('tabHist').className='';return;}
   if(t.id==='tabHist'){document.getElementById('tabHist').className='on';document.getElementById('tabNew').className='';document.getElementById('hist').scrollIntoView({behavior:'smooth'});return;}
 });
